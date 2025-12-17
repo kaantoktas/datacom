@@ -1,0 +1,135 @@
+
+1. Genel Bakış
+AstroLink, veri iletişim ağlarında meydana gelebilecek sinyal bozulmalarını 
+(noise) ve bu bozulmaların tespit edilip düzeltilmesini simüle eden, TCP soket 
+tabanlı bir ağ programlama projesidir.
+
+Bu proje, Dünya'daki bir Komuta Merkezi 
+(Sender) ile Mars yüzeyindeki bir Keşif Aracı / Rover (Receiver) 
+arasındaki hayali veri hattını modeller. Uzay boşluğundaki radyasyon ve
+ manyetik fırtınaların veri paketlerini bozması senaryosu üzerinden, Parity, 
+ CRC, Checksum ve Hamming gibi temel hata denetim algoritmalarının çalışma 
+ prensiplerini ve güvenilirliklerini uygulamalı olarak gösterir.
+
+2. Sistem Mimarisi
+Proje, İstemci-Sunucu (Client-Server) mimarisi üzerine kurulmuş olup 3 ana
+ bileşenden oluşur:
+
+A. Komuta Merkezi (Client 1 - Sender)
+Verinin kaynağıdır. Kullanıcıdan bir komut metni (örn: "ROTA 45") alır ve 
+seçilen hata denetim algoritmasına (örn: CRC16) göre bir Kontrol Kodu (Check Bits)
+ üretir. Veri ve kontrol kodunu birleştirerek bir "Paket" oluşturur ve bunu uzay 
+ boşluğunu temsil eden sunucuya gönderir.
+
+B. Uzay Boşluğu / Parazit Simülatörü (Server - Corruption Engine)
+Bu bileşen, projenin kalbidir. Gönderici ve alıcı arasındaki iletim 
+ortamını (Transmission Medium) temsil eder. Gelen veriyi doğrudan iletmek
+ yerine, gerçek hayattaki veri bozulmalarını taklit eden bir Hata Enjeksiyon 
+ Motoru (Corruption Engine) barındırır. Operatör, geçen veri üzerinde şu 
+ manipülasyonları yapabilir:
+
+Bit Flip: Verinin rastgele bir bitini ters çevirme (0 iken 1, 1 iken 0 yapma).
+
+Substitution: Bir karakteri tamamen başka bir harfle değiştirme.
+
+Burst Error: Verinin belirli bir bloğunu (ardışık karakterleri) tamamen bozma.
+
+Deletion/Insertion: Veriden karakter silme veya araya gürültü ekleme.
+
+C. Rover (Client 2 - Receiver)
+Verinin varış noktasıdır. Bozulmuş veya sağlam veriyi sunucudan teslim alır.
+ Gelen veri üzerinde, göndericinin kullandığı algoritmanın aynısını uygulayarak 
+ yeni bir kontrol kodu hesaplar.
+
+Eğer Hesaplanan Kod == Gelen Kod ise veri sağlam kabul edilir.
+
+Eşleşmezse, veri iletim sırasında bozulmuş demektir ve kullanıcıya "HATA" raporu
+ verir.
+
+3. Kullanılan Teknolojiler ve Algoritmalar
+Proje Node.js ortamında, net modülü kullanılarak Event-Driven (Olay Güdümlü) ve
+ asenkron bir yapıda geliştirilmiştir. Aşağıdaki veri doğrulama algoritmaları 
+ "bit-wise" (bitsel) operasyonlarla manuel olarak kodlanmıştır:
+
+Parity Bit (Eşlik Biti): Verideki '1' bitlerinin sayısının çift veya tek 
+olmasına dayalı temel kontrol.
+
+2D Parity (Matris Kontrolü): Veriyi satır ve sütunlara ayırarak her iki 
+boyutta hata taraması yapan, tekli parity'ye göre daha güçlü bir yöntem.
+
+CRC-16 (Cyclic Redundancy Check): Veriyi bir polinom (0x1021) ile bölerek
+ kalanı kontrol kodu olarak kullanan, endüstri standardı (Wi-Fi, Ethernet vb.) güvenilirliğe sahip algoritma.
+
+Internet Checksum: IP paketlerinde kullanılan, 16-bitlik veri bloklarının
+ toplamının 1'e tümleyenini alan yöntem.
+
+Hamming Kodu (Simülasyon): Verideki hataları sadece tespit etmekle 
+kalmayıp, tek bitlik hataları düzeltebilme yeteneğine sahip hata düzeltme (FEC) simülasyonu.
+
+4. Projenin Amacı ve Kazanımlar
+Bu proje ile şu hedeflere ulaşılmıştır:
+
+Ağ Programlama: TCP/IP soketleri üzerinden veri paketleme ve iletim 
+mantığının kavranması.
+
+Veri Bütünlüğü (Data Integrity): İletilen verinin doğruluğunun 
+matematiksel yöntemlerle nasıl garanti altına alındığının gösterilmesi.
+
+Algoritmik Düşünce: Düşük seviyeli (Low-level) bit işlemlerinin
+ yüksek seviyeli bir dilde (JavaScript) uygulanması.
+
+Simülasyon Yeteneği: Gerçek dünya problemlerinin (veri kaybı, gürültü) 
+yazılımsal olarak modellenmesi.
+[Kullanıcı Senaryosu Örneği]
+Komut: "INIŞ BASLAT" Algoritma: CRC16 (Üretilen Kod: A3F2) Olay: Uzay sunucusu
+ veriyi yakalar, "Bit Flip" hatası uygular. "INIŞ" kelimesindeki 'N' harfinin 
+ bir biti döner ve 'M' olur. 
+ İletilen: "IMIŞ BASLAT" | A3F2 Rover Sonucu: Rover 
+ "IMIŞ BASLAT" için CRC hesaplar (Yeni Kod: B7C1). Kodlar eşleşmediği 
+ için "VERİ BOZULMUŞTUR" uyarısı verir.
+
+
+
+-----------------------------------------------------------------------------
+                              Nasıl çalıştırılır
+1. Terminal (Server):
+
+Bash
+
+node server_space.js
+(Bu pencere açık kalsın, bağlantıları bekleyecek)
+
+2. Terminal (Rover - Alıcı):
+
+Bash
+
+node client_rover.js
+(Server ekranında "Rover Bağlandı" yazmalı)
+
+3. Terminal (Commander - Gönderici):
+
+Bash
+
+node client_commander.js
+(Server ekranında "Commander Bağlandı" yazmalı)
+
+
+-----------------------------------------------------------------------------
+Test Senaryosu
+Commander ekranına gel. Mesaj olarak MARS yaz.
+
+Metot olarak 3 (CRC16) seç.
+
+Server ekranına bak. Gelen veriyi göreceksin.
+
+Server senden hata türü isteyecek. Örneğin 2 (Substitution) seçip Enter'a bas.
+
+Rover ekranına bak. Şöyle bir çıktı göreceksin:
+
+GELEN VERİ: MBRS (A harfi B olmuş olabilir)
+
+GELEN KOD: [Orijinal CRC]
+
+HESAPLANAN: [Yeni CRC]
+
+DURUM: ❌ HATA!
